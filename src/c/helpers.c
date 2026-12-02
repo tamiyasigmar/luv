@@ -120,10 +120,12 @@ static void luv_exit_trampoline(
 {
     caml_acquire_runtime_system();
     CAMLparam0();
-    CAMLlocal1(callback);
+    CAMLlocal2(callback, exit_status_value);
     GET_HANDLE_CALLBACK(LUV_GENERIC_CALLBACK);
-    caml_callback2(
-        callback, caml_copy_int64(exit_status), Val_int(term_signal));
+    /* Allocate before the call, not in its arguments: the allocation can move
+       [callback], and a value read before it would then be stale. */
+    exit_status_value = caml_copy_int64(exit_status);
+    caml_callback2(callback, exit_status_value, Val_int(term_signal));
     CAMLdrop;
     caml_release_runtime_system();
 }
@@ -161,11 +163,13 @@ static void luv_fs_poll_trampoline(
 {
     caml_acquire_runtime_system();
     CAMLparam0();
-    CAMLlocal1(callback);
+    CAMLlocal3(callback, prev_value, curr_value);
     GET_HANDLE_CALLBACK(LUV_GENERIC_CALLBACK);
-    caml_callback3(
-        callback, Val_int(status), caml_copy_nativeint((intnat)prev),
-        caml_copy_nativeint((intnat)curr));
+    /* Allocate before the call, not in its arguments: each allocation can move
+       the values read before it. */
+    prev_value = caml_copy_nativeint((intnat)prev);
+    curr_value = caml_copy_nativeint((intnat)curr);
+    caml_callback3(callback, Val_int(status), prev_value, curr_value);
     CAMLdrop;
     caml_release_runtime_system();
 }
@@ -252,11 +256,12 @@ static void luv_recv_trampoline(
 {
     caml_acquire_runtime_system();
     CAMLparam0();
-    CAMLlocal1(callback);
+    CAMLlocal2(callback, addr_value);
     GET_HANDLE_CALLBACK(LUV_GENERIC_CALLBACK);
-    caml_callback3(
-        callback, Val_int((int)nread), caml_copy_nativeint((intnat)addr),
-        Val_int(flags));
+    /* Allocate before the call, not in its arguments: the allocation can move
+       [callback], and a value read before it would then be stale. */
+    addr_value = caml_copy_nativeint((intnat)addr);
+    caml_callback3(callback, Val_int((int)nread), addr_value, Val_int(flags));
     CAMLdrop;
     caml_release_runtime_system();
 }
