@@ -199,13 +199,17 @@ let spawn
       gid
   in
 
-  (* The C arrays passed to [luv_spawn] point into memory owned by these
-     values, which the GC frees once they are unreachable. The OCaml code that
-     runs between building them and the C call allocates, so a GC can run there.
-     [Sys.opaque_identity] keeps them reachable until the call has returned. A
-     reference that is written and never read does not: the compiler treats
-     its contents as dead, and [luv_spawn] then reads freed memory. *)
-  ignore (Sys.opaque_identity (gc_arg_handles, gc_env_handles, c_cwd, c_path));
+  (* [luv_spawn] reads memory owned by these values, which the GC frees once
+     they are unreachable: the C arrays and the strings their entries point to.
+     A GC can run before the call, where the OCaml code allocates, and during
+     it, because [luv_spawn] releases the runtime lock around [uv_spawn]; an
+     argument of the call is no root then. [Sys.opaque_identity] keeps them
+     reachable until the call has returned. A reference that is written and
+     never read does not: the compiler treats its contents as dead. *)
+  ignore
+    (Sys.opaque_identity
+      (gc_arg_handles, gc_env_handles, c_args, c_env, c_cwd, c_path,
+       redirections));
 
   if result < 0 then begin
     Handle.close process ignore
